@@ -1,6 +1,9 @@
 # Core: secrets, Postgres, Redis, Garage (S3), migrations and the app.
 # Part of compose.stack.yml (see its header for configuration).
 
+# Every service that runs the backend image checks the image's files first (/opt/tmtools-integrity/integrity.sh verify,
+# from the app repo's tools/image-integrity/) and refuses to start if one was modified. TMTOOLS_INTEGRITY=warn in the
+# environment logs a failure and starts anyway. Needs images built with that check, so an old image fails to start.
 x-app-image: &app-image ${TMTOOLS_IMAGE:-ghcr.io/aroboticsteam/tmtools:backend}
 
 x-frontend-image: &frontend-image ${FRONTEND_IMAGE:-ghcr.io/aroboticsteam/tmtools:frontend}
@@ -46,7 +49,7 @@ x-app-worker: &app-worker
   entrypoint:
     - sh
     - -c
-    - ". /secrets/env && exec uvicorn backend.main:app --host 0.0.0.0 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips=*"
+    - ". /secrets/env && /opt/tmtools-integrity/integrity.sh verify && exec uvicorn backend.main:app --host 0.0.0.0 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips=*"
   volumes:
     - secrets:/secrets:ro
     - certs:/certs:ro
@@ -144,7 +147,7 @@ services:
       secrets-init:
         condition: service_completed_successfully
     environment: *app-env
-    entrypoint: ["sh", "-c", ". /secrets/env && alembic upgrade head"]
+    entrypoint: ["sh", "-c", ". /secrets/env && /opt/tmtools-integrity/integrity.sh verify && alembic upgrade head"]
     volumes:
       - secrets:/secrets:ro
     restart: "no"
@@ -171,7 +174,7 @@ services:
     entrypoint:
       - sh
       - -c
-      - ". /secrets/env && exec uvicorn backend.main:app --host 0.0.0.0 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips=*"
+      - ". /secrets/env && /opt/tmtools-integrity/integrity.sh verify && exec uvicorn backend.main:app --host 0.0.0.0 --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips=*"
     volumes:
       - secrets:/secrets:ro
       - certs:/certs:ro
