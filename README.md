@@ -31,6 +31,16 @@ FRONTEND_IMAGE=ghcr.io/aroboticsteam/tmtools:<tag>-frontend
 To test local source, build in the app repo (`docker build -t tmtools-backend:dev .`) and set
 `TMTOOLS_IMAGE=tmtools-backend:dev`.
 
+## Image integrity
+
+The app images check their own files before starting (`/opt/tmtools-integrity/integrity.sh verify`, built into
+the images by the app repo's `tools/image-integrity/`). `stack/core.yml` runs it first in the `migrate`, `app` and
+`app-worker` entrypoints, and the frontend image runs it from nginx's `/docker-entrypoint.d/`. A container whose
+files were modified does not start and logs the changed paths; `TMTOOLS_INTEGRITY=warn` logs and starts anyway.
+Images built before this check do not contain the script, so the entrypoints fail on them: update
+`TMTOOLS_IMAGE` and `FRONTEND_IMAGE` to a build that has it. For protection against a replaced image, also pin
+the image by digest and verify its cosign signature before running it.
+
 ## Running
 
 ```bash
